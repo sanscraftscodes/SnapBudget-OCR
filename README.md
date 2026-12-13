@@ -1,47 +1,83 @@
-# VICSTA Hackathon – Grand Finale
-**VIT College, Kondhwa Campus | 5th – 6th March**
+# SnapBudget OCR
 
----
+SnapBudget turns receipt photos, voice notes and typed purchases into categorized expenses. Its Flutter app pairs with a FastAPI backend that offers two receipt workflows. One classifies purchases locally on the server. The other uses Gemini to help structure OCR text.
 
-## Team Details
+## How a receipt becomes an expense
 
-- **Team Name:** 
-FullStack-Roasters
-- **Members:** 
-Umesh Shinde,
-Sanskruti Sathe,
-Ritika Rambhad,
-Rehan Khan
+1. **Read the receipt.** OpenCV prepares the image for PaddleOCR, which extracts the printed text.
+2. **Identify the purchases.** The local parser pairs item names with prices and detects the vendor.
+3. **Assign categories.** A product dictionary handles familiar items. For unfamiliar names, the classifier embeds phrases with MiniLM and compares them with category vectors using cosine similarity. Scores below 0.45 fall back to `other`.
+4. **Return itemized data.** The local route returns the vendor, categorized items and subtotal. It currently assumes one unit per parsed line and leaves tax unset.
 
+For example, a receipt can contain both groceries and household supplies. Classifying each line lets the app keep those expenses separate even when they come from the same shop.
 
+## API guide
 
-Domain:
-AI / FinTech
+| Method and path | Input | Purpose |
+| --- | --- | --- |
+| `GET /` | None | Check that the backend is running |
+| `POST /scan-receipt` | Image in multipart field `file` | Parse and categorize items locally on the backend |
+| `POST /process_receipt` | Image in multipart field `file` | Structure extracted text with Gemini assistance |
+| `POST /voice-expense` | Recording in multipart field `audio` | Transcribe speech with faster-whisper and parse purchases |
+| `POST /manual-expense` | JSON matching `ManualExpense` | Process a typed expense |
 
-Problem:
-Manual expense tracking is tedious and time consuming.
+Local classification still requires access to the backend. Models may need an initial download. Use synthetic receipts for demos because the local scan route writes a temporary image to disk, and the Gemini route can send extracted text to an external service.
 
-Solution:
-SnapBudget OCR scans receipts and automatically categorizes expenses offline using OCR and lightweight ML models.
+## Run locally
 
----
+### Python backend
 
-## Rules to Remember
+From the repository root, create and activate a virtual environment.
 
-- All development must happen **during** the hackathon only
-- Push code **regularly** — commit history is monitored
-- Use only open-source libraries with compatible licenses and **credit them**
-- Only **one submission** per team
-- All members must be present **both days**
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+```
 
----
+On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`.
 
-## Attribution
+```bash
+python -m pip install -r requirements.txt
+python -m pip install sentence-transformers faster-whisper
+python -m uvicorn main:app --reload
+```
 
-List any external libraries, APIs, or datasets used here.
+For Gemini processing, set `GEMINI_API_KEY` in the local environment before starting the server. Keep credentials out of version control. The dependency list includes several OpenCV distributions, so check compatibility if installation fails.
 
----
+Open [interactive API docs](http://127.0.0.1:8000/docs) to inspect request schemas or try a sample receipt from a second terminal.
 
-> *"The world is not enough — but it is such a perfect place to start."* — James Bond
->
-> All the best to every team. Build something great. 🚀
+```bash
+curl http://127.0.0.1:8000/
+curl -F "file=@sample-receipt.jpg" http://127.0.0.1:8000/scan-receipt
+```
+
+### Flutter app
+
+Use a Flutter SDK with Dart compatible with `^3.9.2`. From the repository root, review the Firebase configuration and backend address for your device, then run:
+
+```bash
+cd SmartBudgetOCR
+flutter pub get
+flutter run
+```
+
+## Explore the code
+
+| Component | Entry point |
+| --- | --- |
+| Flutter app and Riverpod initialization | [main.dart](SmartBudgetOCR/lib/main.dart) |
+| API routes and response models | [main.py](backend/main.py) |
+| Image preprocessing and OCR | [ocr_pipeline.py](backend/ocr_pipeline.py) |
+| Local classification | [categorizer.py](backend/offline/categorizer.py) |
+| Gemini processing | [gemini_service.py](backend/gemini_service.py) |
+| Speech transcription | [voice_input_service.py](backend/voice_input_service.py) |
+
+## Team
+
+Built by **FullStack-Roasters** for the VICSTA Hackathon Grand Finale at VIT College, Kondhwa Campus, 5–6 March.
+
+- Umesh Shinde
+- Sanskruti Sathe
+- Ritika Rambhad
+- Rehan Khan

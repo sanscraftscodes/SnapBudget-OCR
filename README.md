@@ -21,7 +21,7 @@ For example, a receipt can contain both groceries and household supplies. Classi
 | `POST /voice-expense` | Recording in multipart field `audio` | Transcribe speech with faster-whisper and parse purchases |
 | `POST /manual-expense` | JSON matching `ManualExpense` | Process a typed expense |
 
-Local classification still requires access to the backend. Models may need an initial download. Use synthetic receipts for demos because the local scan route writes a temporary image to disk, and the Gemini route can send extracted text to an external service.
+Local classification still requires access to the backend. Models may need an initial download. Receipt and voice processing pass uploads in memory. Use synthetic examples because the Gemini route can send extracted text to an external service and diagnostic logs may include item names.
 
 ## Run locally
 
@@ -38,12 +38,30 @@ source .venv/bin/activate
 On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`.
 
 ```bash
-python -m pip install -r requirements.txt
-python -m pip install sentence-transformers faster-whisper
+python -m pip install -r requirements-demo.txt
+python -m pip check
 python -m uvicorn main:app --reload
 ```
 
-For Gemini processing, set `GEMINI_API_KEY` in the local environment before starting the server. Keep credentials out of version control. The dependency list includes several OpenCV distributions, so check compatibility if installation fails.
+For Gemini processing, set `GEMINI_API_KEY` in the local environment before starting the server. Keep credentials out of version control. The [demo dependency list](backend/requirements-demo.txt) targets Python 3.11 and still needs a full model startup check on your platform. The original environment freeze remains available in `requirements.txt`.
+
+### Test the receipt parser without a model download
+
+From `backend/`, run `python -m unittest -v test_receipt_parser`. A sample containing Coffee 25.00, Bread 30.00 and Total 55.00 should yield two items. The total should never be counted as a third purchase.
+
+```mermaid
+flowchart TD
+    A[Receipt image] --> B[OpenCV and PaddleOCR]
+    B --> C[Local item parser]
+    C --> D[Dictionary and MiniLM]
+    B --> E[Gemini processing]
+    F[Voice recording] --> G[Whisper and expense parser]
+    H[Typed purchase] --> I[Manual entry service]
+    D --> J[FastAPI responses]
+    E --> J
+    G --> J
+    I --> J
+```
 
 Open [interactive API docs](http://127.0.0.1:8000/docs) to inspect request schemas or try a sample receipt from a second terminal.
 

@@ -91,10 +91,7 @@ async def scan_receipt(file: UploadFile = File(...)):
 
     image_bytes = await file.read()
 
-    # Optional: save for debugging
-    path = f"temp_{file.filename}"
-    with open(path, "wb") as f:
-        f.write(image_bytes)
+    # Pass bytes directly to OCR without storing a receipt on disk.
 
     # ---------------- OCR ----------------
     text = extract_text(image_bytes)

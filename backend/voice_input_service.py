@@ -1,5 +1,5 @@
 from faster_whisper import WhisperModel
-import tempfile
+from io import BytesIO
 from manual_input_service import process_manual_expense
 from expense_parser import parse_expenses
 from offline.claude_classifier import classify, classify_batch, ClassifierResult
@@ -20,13 +20,9 @@ def get_model():
 
 def process_voice_expense(audio_file):
 
-    with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp:
-        tmp.write(audio_file.read())
-        temp_path = tmp.name
-
     model = get_model()
-
-    segments, info = model.transcribe(temp_path)
+    recording = BytesIO(audio_file.read())
+    segments, info = model.transcribe(recording)
 
     text = " ".join(segment.text for segment in segments)
 
